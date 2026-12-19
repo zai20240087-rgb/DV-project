@@ -34,6 +34,8 @@ Requirements: R 4.5.x, RStudio, internet access to BTS TranStats.
 | `R/08_q3_airports.R` | Q3: airport profile, Master Coordinate join, map, adjusted ranking | `figures/fig_q3*.png` |
 | `R/09_q4_carriers.R` | Q4: carrier profile, adjusted ranking, disruption days, regional vs mainline | `figures/fig_q4*.png` |
 
+**One-click alternative (D2 workflow):** open `Group01_analysis.qmd` and click **Render**. It runs scripts 00–09 in this order from a clean R session, explains each step, and produces `Group01_analysis.html` with all printed results and the 9 final figures. It needs the `rmarkdown` and `knitr` packages (recorded in `renv.lock`) and Quarto, which comes with RStudio.
+
 Also download the BTS Master Coordinate table (TranStats → Aviation Support Tables → Master Coordinate → Download, all fields) into `data/raw/` before running `08_q3_airports.R`.
 
 `data/` and `output/` are not committed (see `.gitignore`); they are rebuilt from the official source files by the scripts. Raw downloaded files are never edited.

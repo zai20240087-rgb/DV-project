@@ -1,0 +1,224 @@
+---
+title: "Airline Operational Intelligence: reproducible analysis workflow"
+subtitle: "Group 1 · What factors are associated with flight delays in US domestic aviation in 2025?"
+author: "Zaid, Sara, Nadia, Yousef"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    df-print: default
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+  message: false
+  cache: false
+---
+
+## About this document
+
+This file runs the whole analysis in order, from the raw BTS downloads to the
+nine final figures used in the report. Every step runs a script in `R/` with `source(echo = TRUE)`, so the code
+printed under each step is exactly the code in the repository, followed by its
+results. The final figures appear after each question.
+
+**How to render it**
+
+1. Open `DV-project.Rproj` in RStudio and run `renv::restore()` once.
+2. Download the BTS Master Coordinate table into `data/raw/` (needed for Q3, see Step 9).
+3. Open this file and click **Render**. Rendering starts a clean R session, so this
+   also checks that the analysis runs from scratch.
+
+The first render downloads about 12 monthly files and processes 7,001,619 flights,
+so it takes a while. Downloads are skipped if the files are already in `data/raw/`.
+
+```{r}
+#| label: setup
+#| code-summary: "Session setup"
+# The working directory is the project root (where this file lives),
+# so all relative paths in the scripts work unchanged.
+cat("R version:", R.version.string, "\n")
+cat("Working directory:", getwd(), "\n")
+```
+
+# Data preparation
+
+## Step 1. Shared figure style (`R/00_theme.R`)
+
+One theme, colour palette and source caption for every final figure, so the same
+category always has the same colour. The palette is colour-blind safe.
+
+```{r}
+#| label: theme
+source("R/00_theme.R", echo = TRUE, max.deparse.length = Inf, keep.source = TRUE)
+```
+
+## Step 2. Download the raw data (`R/01_download.R`)
+
+The 12 monthly 2025 files of the BTS *Reporting Carrier On-Time Performance* table
+are downloaded from TranStats into `data/raw/`. Raw files are never edited.
+
+```{r}
+#| label: download
+source("R/01_download.R", echo = TRUE, max.deparse.length = Inf, keep.source = TRUE)
+```
+
+## Step 3. Combine the months (`R/02_combine.R`)
+
+Each monthly file is unzipped, the fields needed for the analysis are kept, and
+the result is written as one parquet file per month. Time fields are read as text
+so leading zeros (e.g. `0545`) are kept.
+
+```{r}
+#| label: combine
+source("R/02_combine.R", echo = TRUE, max.deparse.length = Inf, keep.source = TRUE)
+```
+
+## Step 4. Data audit (`R/03_audit.R`)
+
+Checks structure, missing values, structural blanks, duplicates, time formats and
+extreme values. The main finding is that most missing values are **structural**:
+delay-cause fields are empty for flights that were not 15+ minutes late, and arrival
+fields are empty for cancelled and diverted flights. The decisions taken from each
+finding are listed in Sections 3 and 4 of the README.
+
+```{r}
+#| label: audit
+source("R/03_audit.R", echo = TRUE, max.deparse.length = Inf, keep.source = TRUE)
+```
+
+## Step 5. Cleaning and derived variables (`R/04_clean.R`)
+
+Applies the audit decisions. No records are removed: anomalies are **flagged**, not
+deleted. Adds flight status, readable cancellation reasons, scheduled hour, carrier
+names, the regional-carrier flag and the anomaly flags.
+
+```{r}
+#| label: clean
+source("R/04_clean.R", echo = TRUE, max.deparse.length = Inf, keep.source = TRUE)
+```
+
+## Step 6. Exploration (`R/05_overview.R`)
+
+Rough plots used by the group to choose the four intelligence questions. These are
+**not** final figures; they are saved to `output/overview/`.
+
+```{r}
+#| label: overview
+source("R/05_overview.R", echo = TRUE, max.deparse.length = Inf, keep.source = TRUE)
+```
+
+# Intelligence questions
+
+## Step 7. Q1: Seasonal patterns (`R/06_q1_seasonal.R`)
+
+*How do delay and cancellation rates vary across the year?* Monthly late and
+cancellation rates, the delay distribution by month, and cancellations by reported
+reason, with a stability check across all 14 carriers.
+
+```{r}
+#| label: q1
+source("R/06_q1_seasonal.R", echo = TRUE, max.deparse.length = Inf, keep.source = TRUE)
+```
+
+```{r}
+#| label: q1-figures
+#| echo: false
+#| fig-cap:
+#|   - "Figure 1. Late-arrival and cancellation rates by month"
+#|   - "Figure 2. Arrival delay percentiles by month"
+#|   - "Figure 3. Cancellations by reported reason and month"
+knitr::include_graphics(c("figures/fig_q1a_monthly_rates.png",
+                          "figures/fig_q1c_delay_distribution.png",
+                          "figures/fig_q1b_cancel_reasons.png"))
+```
+
+## Step 8. Q2: Time of day and delay propagation (`R/07_q2_propagation.R`)
+
+*How do delays build up through the day, and how much is associated with
+late-arriving aircraft?* Each completed flight is linked to the same aircraft's
+previous flight that day (by tail number), then the next-flight delay is compared
+by turnaround time.
+
+```{r}
+#| label: q2
+source("R/07_q2_propagation.R", echo = TRUE, max.deparse.length = Inf, keep.source = TRUE)
+```
+
+```{r}
+#| label: q2-figures
+#| echo: false
+#| fig-cap:
+#|   - "Figure 4. Late rate and late-aircraft share of delay by scheduled departure hour"
+#|   - "Figure 5. Next-flight delay by turnaround time"
+knitr::include_graphics(c("figures/fig_q2a_hourly.png",
+                          "figures/fig_q2b_turnaround.png"))
+```
+
+## Step 9. Q3: Airports (`R/08_q3_airports.R`)
+
+*Where are delays concentrated, and do airport differences remain after accounting
+for carrier, month and time of day?* Airport locations come from the BTS Master
+Coordinate table. The fair comparison uses indirect standardisation: each airport is
+compared with the national rate for the same carrier, month and scheduled hour.
+
+```{r}
+#| label: q3-check
+#| code-summary: "Check that the Master Coordinate file is present"
+mc_found <- list.files("data/raw", pattern = "^T_MASTER_CORD.*\\.zip$")
+if (length(mc_found) == 0) {
+  stop("Master Coordinate table not found in data/raw/. Download it from TranStats ",
+       "(Aviation Support Tables > Master Coordinate > Download, all fields) and render again.")
+}
+cat("Using:", mc_found[1], "\n")
+```
+
+```{r}
+#| label: q3
+source("R/08_q3_airports.R", echo = TRUE, max.deparse.length = Inf, keep.source = TRUE)
+```
+
+```{r}
+#| label: q3-figures
+#| echo: false
+#| fig-cap:
+#|   - "Figure 6. Departure late rate and traffic by airport (contiguous US)"
+#|   - "Figure 7. Raw vs adjusted departure late rate, 30 busiest airports"
+knitr::include_graphics(c("figures/fig_q3a_map.png",
+                          "figures/fig_q3b_adjusted.png"))
+```
+
+## Step 10. Q4: Carriers (`R/09_q4_carriers.R`)
+
+*Do carriers differ after comparing like-for-like, and do they handle disruption
+differently?* Each carrier is compared with the national rate for the same origin
+airport, month and hour. The 19 most disrupted days and same-airport, same-day
+regional vs mainline comparisons show how carriers fail when things go wrong.
+
+```{r}
+#| label: q4
+source("R/09_q4_carriers.R", echo = TRUE, max.deparse.length = Inf, keep.source = TRUE)
+```
+
+```{r}
+#| label: q4-figures
+#| echo: false
+#| fig-cap:
+#|   - "Figure 8. Raw vs adjusted carrier late rate"
+#|   - "Figure 9. Cancellation vs very long delay on the 19 most disrupted days"
+knitr::include_graphics(c("figures/fig_q4a_adjusted.png",
+                          "figures/fig_q4b_cancel_vs_delay.png"))
+```
+
+# Reproducibility details
+
+```{r}
+#| label: session-info
+#| code-summary: "Package versions used for this render"
+sessionInfo()
+```

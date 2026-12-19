@@ -28,7 +28,7 @@ keep <- c(
 
 time_cols <- c("CRSDepTime", "DepTime", "CRSArrTime", "ArrTime")  # keep hhmm as text
 
-zips <- list.files(raw_dir, pattern = "\\.zip$", full.names = TRUE)
+zips <- list.files(raw_dir, pattern = "^On_Time.*\\.zip$", full.names = TRUE)  # monthly flight files only (not the Master Coordinate zip)
 
 for (z in zips) {
   csv <- grep("\\.csv$", unzip(z, list = TRUE)$Name, value = TRUE)
