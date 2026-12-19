@@ -133,7 +133,7 @@ fig_b <- ggplot(fig_b_data, aes(cancel_rate, late_3h, colour = type)) +
   scale_x_continuous(labels = scales::percent, expand = expansion(mult = c(0.05, 0.12))) +
   scale_y_continuous(labels = scales::percent, expand = expansion(mult = c(0.05, 0.15))) +
   scale_colour_manual(values = c(`Regional carrier` = "#E69F00", `Mainline / low-cost carrier` = pal_main)) +
-  labs(title = "On the worst days, Republic, PSA and Envoy cancel heavily while Allegiant flies very late instead",
+  labs(title = "On the worst days, Republic, PSA and Envoy cancel heavily,\nwhile Allegiant flies very late instead",
        subtitle = sprintf("The %d days with the highest national cancellation rates in 2025 (top 5%%, at least %s cancelled).",
                           length(bad_days), scales::percent(threshold, accuracy = 0.1)),
        x = "Cancelled (share of scheduled flights)", y = "Arrived 3+ hours late (share of scheduled flights)",
